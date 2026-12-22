@@ -9,7 +9,7 @@ const receiveWebhookController = async (req, res) => {
     const contentType = req.headers["content-type"] || null;
     const parsedBody = parseWebhookBody(rawBody, contentType);
 
-    const event = await receiveWebhook({
+    const requestId = await receiveWebhook({
       token,
       method: req.method,
       headers: req.headers,
@@ -20,17 +20,17 @@ const receiveWebhookController = async (req, res) => {
       sizeBytes: rawBody.length,
     });
 
-    if (!event) {
+    if (!requestId) {
       return res.status(404).json({
         success: false,
         message: "Webhook endpoint not found or inactive",
       });
     }
 
-    return res.status(200).json({
+    return res.status(202).json({
       success: true,
-      message: "Webhook captured successfully",
-      requestId: event.requestId,
+      message: "Webhook accepted for processing",
+      requestId: requestId,
     });
   } catch (error) {
     console.error("Receive webhook error:", error);

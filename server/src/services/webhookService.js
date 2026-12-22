@@ -1,9 +1,8 @@
 import { randomUUID } from "crypto";
 
 import WebhookEndpoint from "../models/WebhookEndpoint.js";
-import WebhookEvent from "../models/WebhookEvent.js";
-
 import hashToken from "../utils/hashToken.js";
+import webhookQueue from "../queues/webhookQueue.js";
 
 const receiveWebhook = async ({
   token,
@@ -17,32 +16,29 @@ const receiveWebhook = async ({
 }) => {
   const tokenHash = hashToken(token);
 
-  const endpoint = await WebhookEndpoint.findOne({
-    tokenHash,
-  });
+  const endpoint = await WebhookEndpoint.findOne({ tokenHash });
 
   if (!endpoint || !endpoint.isActive) {
     return null;
   }
 
-  const event = await WebhookEvent.create({
-    userId: endpoint.userId,
-    endpointId: endpoint._id,
-    requestId: randomUUID(),
+  const requestId = randomUUID();
+
+  await webhookQueue.add("capture-webhook", {
+    userId: endpoint.userId.toString(),
+    endpointId: endpoint._id.toString(),
+    requestId,
     method,
     headers,
     query,
     body,
-    rawBody,
+    rawBodyBase64: rawBody.toString("base64"),
     contentType,
     sizeBytes,
+    receivedAt: new Date().toISOString(),
   });
 
-  await WebhookEndpoint.findByIdAndUpdate(endpoint._id, {
-    lastReceivedAt: event.receivedAt,
-  });
-
-  return event;
+  return requestId;
 };
 
 export default receiveWebhook;
