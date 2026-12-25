@@ -7,6 +7,7 @@ import mongoose from "mongoose";
 
 import webhookQueue from "./queues/webhookQueue.js";
 import redisProducerConnection from "./config/redisProducer.js";
+import redisSessionClient from "./config/redisSession.js";
 
 const PORT = process.env.PORT || 5000;
 
@@ -14,7 +15,12 @@ let server;
 
 const startServer = async () => {
   try {
-    // Connect to MongoDB first
+    // Connect to Redis session store first
+    await redisSessionClient.connect();
+
+    console.log("Redis session store connected.");
+
+    // Connect to MongoDB
     await connectDB();
 
     // Start Express only after successful connection
@@ -48,6 +54,9 @@ const shutdown = async (signal) => {
 
       await redisProducerConnection.quit();
       console.log("Redis producer connection closed.");
+
+      await redisSessionClient.quit();
+      console.log("Redis session client closed.");
 
       await mongoose.disconnect();
       console.log("MongoDB connection closed.");

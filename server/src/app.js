@@ -4,6 +4,8 @@ import cors from "cors";
 import helmet from "helmet";
 
 import devAuth from "./middleware/devAuth.js";
+import sessionMiddleware from "./middleware/sessionMiddleware.js";
+
 import endpointRoutes from "./routes/endpointRoutes.js";
 import webhookRoutes from "./routes/webhookRoutes.js";
 import eventRoutes from "./routes/eventRoutes.js";
@@ -15,6 +17,8 @@ app.use(helmet());
 
 // Allow frontend requests
 app.use(cors());
+
+app.use(sessionMiddleware);
 
 // parse incoming json requests
 // app.use(express.json());
