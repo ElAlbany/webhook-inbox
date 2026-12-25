@@ -8,6 +8,10 @@ import redisConnection from "../config/redis.js";
 import WebhookEvent from "../models/WebhookEvent.js";
 import WebhookEndpoint from "../models/WebhookEndpoint.js";
 
+const findExistingEvent = async (requestId) => {
+  return WebhookEvent.findOne({ requestId });
+};
+
 const processWebhook = async (job) => {
   console.log(`Processing job: ${job.id}`);
 
@@ -17,8 +21,7 @@ const processWebhook = async (job) => {
   }
 
   const {
-    userId,
-    endpointId,
+    tokenHash,
     requestId,
     method,
     headers,
@@ -30,20 +33,60 @@ const processWebhook = async (job) => {
     receivedAt,
   } = job.data;
 
-  const event = await WebhookEvent.create({
-    userId,
-    endpointId,
-    requestId,
-    method,
-    headers,
-    query,
-    body,
-    rawBody: Buffer.from(rawBodyBase64, "base64"),
-    contentType,
-    sizeBytes,
-    receivedAt,
-  });
+  const endpoint = await WebhookEndpoint.findOne({ tokenHash });
 
+  if (!endpoint || !endpoint.isActive) {
+    console.log(
+      `Ignoring webhook ${requestId}: endpoint not found or inactive.`,
+    );
+
+    return {
+      ignored: true,
+      reason: "Endpoint not found or inactive",
+    };
+  }
+
+  const userId = endpoint.userId.toString();
+  const endpointId = endpoint._id.toString();
+
+  let event;
+
+  try {
+    event = await WebhookEvent.findOneAndUpdate(
+      { requestId },
+      {
+        $setOnInsert: {
+          userId,
+          endpointId,
+          requestId,
+          method,
+          headers,
+          query,
+          body,
+          rawBody: Buffer.from(rawBodyBase64, "base64"),
+          contentType,
+          sizeBytes,
+          receivedAt,
+        },
+      },
+      {
+        upsert: true,
+        returnDocument: "after",
+        runValidators: true,
+        setDefaultsOnInsert: true,
+      },
+    );
+  } catch (error) {
+    if (error.code !== 11000) {
+      throw error;
+    }
+
+    event = await findExistingEvent(requestId);
+
+    if (!event) {
+      throw error;
+    }
+  }
   await WebhookEndpoint.findByIdAndUpdate(endpointId, {
     lastReceivedAt: event.receivedAt,
   });
@@ -66,20 +109,45 @@ const startWorker = async () => {
   });
 
   webhookWorker.on("failed", (job, error) => {
-    console.error(`Job ${job?.id} failed:`, error.message);
-  });
+    if (!job) {
+      console.error("A webhook job failed:", error.message);
+      return;
+    }
 
+    const attempts = job.opts.attempts || 1;
+    const attemptsMade = job.attemptsMade;
+
+    if (attemptsMade < attempts) {
+      console.error(
+        `Job ${job.id} failed (attempt ${attemptsMade}/${attempts}). Retrying...`,
+        error.message,
+      );
+    } else {
+      console.error(
+        `Job ${job.id} permanently failed after ${attemptsMade} attempts.`,
+        error.message,
+      );
+    }
+  });
   console.log("Webhook worker started successfully");
 
   const shutdown = async () => {
     console.log("Shutting down webhook worker...");
 
-    await webhookWorker.close();
-    await redisConnection.quit();
+    try {
+      await webhookWorker.close();
+      console.log("Webhook worker closed.");
 
-    process.exit(0);
+      await redisConnection.quit();
+      console.log("Worker Redis connection closed.");
+
+      console.log("Worker shutdown completed.");
+      process.exit(0);
+    } catch (error) {
+      console.error("Worker shutdown failed:", error);
+      process.exit(1);
+    }
   };
-
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
 };

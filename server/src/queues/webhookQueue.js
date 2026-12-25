@@ -1,13 +1,13 @@
 import { Queue } from "bullmq";
-import redisConnection from "../config/redis.js";
+import redisProducerConnection from "../config/redisProducer.js";
 
 const webhookQueue = new Queue("webhook-processing", {
-  connection: redisConnection,
+  connection: redisProducerConnection,
   defaultJobOptions: {
-    attempts: 3,
+    attempts: 10,
     backoff: {
       type: "exponential",
-      delay: 1000,
+      delay: 5000,
     },
     removeOnComplete: {
       count: 1000,

@@ -35,6 +35,30 @@ const receiveWebhookController = async (req, res) => {
   } catch (error) {
     console.error("Receive webhook error:", error);
 
+    if (
+      error.name === "MongoServerSelectionError" ||
+      error.name === "MongoNetworkError"
+    ) {
+      console.error("MongoDB is unavailable.");
+
+      return res.status(503).json({
+        success: false,
+        message: "Webhook service temporarily unavailable. Please retry later.",
+      });
+    }
+
+    if (
+      error.message?.includes("Stream isn't writeable") ||
+      error.code === "ECONNREFUSED"
+    ) {
+      console.error("Redis is unavailable.");
+
+      return res.status(503).json({
+        success: false,
+        message: "Webhook service temporarily unavailable. Please retry later.",
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: "Failed to capture webhook",

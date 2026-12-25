@@ -78,6 +78,8 @@ webhookEventSchema.index({
   receivedAt: -1,
 });
 
+webhookEventSchema.index({ requestId: 1 }, { unique: true });
+
 const WebhookEvent = mongoose.model("WebhookEvent", webhookEventSchema);
 
 export default WebhookEvent;
