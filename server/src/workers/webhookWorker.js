@@ -101,7 +101,7 @@ const startWorker = async () => {
 
   const webhookWorker = new Worker("webhook-processing", processWebhook, {
     connection: redisConnection,
-    concurrency: 5,
+    concurrency: 10,
   });
 
   webhookWorker.on("completed", (job, result) => {
