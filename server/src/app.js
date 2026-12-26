@@ -5,6 +5,8 @@ import helmet from "helmet";
 
 import requireAuth from "./middleware/requireAuth.js";
 import sessionMiddleware from "./middleware/sessionMiddleware.js";
+import requireCsrf from "./middleware/requireCsrf.js";
+import requireTrustedOrigin from "./middleware/requireTrustedOrigin.js";
 
 import endpointRoutes from "./routes/endpointRoutes.js";
 import webhookRoutes from "./routes/webhookRoutes.js";
@@ -21,7 +23,13 @@ app.use(cors());
 
 app.use(sessionMiddleware);
 
-app.use("/api/auth", express.json({ limit: "1mb" }), authRoutes);
+app.use(
+  "/api/auth",
+  requireTrustedOrigin,
+  requireCsrf,
+  express.json({ limit: "1mb" }),
+  authRoutes,
+);
 
 // parse incoming json requests
 // app.use(express.json());
@@ -36,6 +44,8 @@ app.get("/health", (req, res) => {
 
 app.use(
   "/api/endpoints",
+  requireTrustedOrigin,
+  requireCsrf,
   requireAuth,
   express.json({ limit: "1mb" }),
   endpointRoutes,
@@ -50,7 +60,13 @@ app.use(
   webhookRoutes,
 );
 
-app.use("/api/events", requireAuth, eventRoutes);
+app.use(
+  "/api/events",
+  requireTrustedOrigin,
+  requireCsrf,
+  requireAuth,
+  eventRoutes,
+);
 
 app.use((err, req, res, next) => {
   console.error("Request error:", err);

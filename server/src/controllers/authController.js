@@ -2,6 +2,8 @@ import argon2 from "argon2";
 
 import User from "../models/User.js";
 
+import { randomBytes } from "node:crypto";
+
 export const register = async (req, res, next) => {
   try {
     const { email, password } = req.body;
@@ -120,4 +122,42 @@ export const logout = (req, res, next) => {
       message: "Logout successful.",
     });
   });
+};
+
+export const getCurrentUser = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.userId).select("_id email");
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      user: {
+        id: user._id,
+        email: user.email,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getCsrfToken = (req, res, next) => {
+  try {
+    if (!req.session.csrfToken) {
+      req.session.csrfToken = randomBytes(32).toString("hex");
+    }
+
+    return res.status(200).json({
+      success: true,
+      csrfToken: req.session.csrfToken,
+    });
+  } catch (error) {
+    next(error);
+  }
 };
