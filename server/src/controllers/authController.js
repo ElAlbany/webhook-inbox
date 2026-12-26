@@ -47,3 +47,77 @@ export const register = async (req, res, next) => {
     next(error);
   }
 };
+
+export const login = async (req, res, next) => {
+  try {
+    const { email, password } = req.body;
+
+    // Find user and explicitly include passwordHash
+    const user = await User.findOne({ email }).select("+passwordHash");
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid email or password.",
+      });
+    }
+
+    // Verify password against stored Argon2 hash
+    const isPasswordValid = await argon2.verify(user.passwordHash, password);
+
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid email or password.",
+      });
+    }
+
+    // Regenerate session ID to prevent session fixation
+    req.session.regenerate((error) => {
+      if (error) {
+        return next(error);
+      }
+
+      // Associate the authenticated user with the session
+      req.session.userId = user._id.toString();
+
+      // Explicitly save session before responding
+      req.session.save((error) => {
+        if (error) {
+          return next(error);
+        }
+
+        return res.status(200).json({
+          success: true,
+          message: "Login successful.",
+          user: {
+            id: user._id,
+            email: user.email,
+          },
+        });
+      });
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const logout = (req, res, next) => {
+  req.session.destroy((error) => {
+    if (error) {
+      return next(error);
+    }
+
+    res.clearCookie("webhook.sid", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Logout successful.",
+    });
+  });
+};

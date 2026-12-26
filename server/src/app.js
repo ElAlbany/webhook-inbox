@@ -3,12 +3,13 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 
-import devAuth from "./middleware/devAuth.js";
+import requireAuth from "./middleware/requireAuth.js";
 import sessionMiddleware from "./middleware/sessionMiddleware.js";
 
 import endpointRoutes from "./routes/endpointRoutes.js";
 import webhookRoutes from "./routes/webhookRoutes.js";
 import eventRoutes from "./routes/eventRoutes.js";
+import authRoutes from "./routes/authRoutes.js";
 
 const app = express();
 
@@ -19,6 +20,8 @@ app.use(helmet());
 app.use(cors());
 
 app.use(sessionMiddleware);
+
+app.use("/api/auth", express.json({ limit: "1mb" }), authRoutes);
 
 // parse incoming json requests
 // app.use(express.json());
@@ -33,7 +36,7 @@ app.get("/health", (req, res) => {
 
 app.use(
   "/api/endpoints",
-  devAuth,
+  requireAuth,
   express.json({ limit: "1mb" }),
   endpointRoutes,
 );
@@ -47,7 +50,7 @@ app.use(
   webhookRoutes,
 );
 
-app.use("/api/events", devAuth, eventRoutes);
+app.use("/api/events", requireAuth, eventRoutes);
 
 app.use((err, req, res, next) => {
   console.error("Request error:", err);
