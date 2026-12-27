@@ -1,6 +1,5 @@
 import "dotenv/config";
 
-import app from "./app.js";
 import connectDB from "./config/db.js";
 
 import mongoose from "mongoose";
@@ -19,6 +18,9 @@ const startServer = async () => {
     await redisSessionClient.connect();
 
     console.log("Redis session store connected.");
+
+    // Import Express only after Redis is ready
+    const { default: app } = await import("./app.js");
 
     // Connect to MongoDB
     await connectDB();

@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 const requireCsrf = (req, res, next) => {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) {
     return next();

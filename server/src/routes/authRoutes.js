@@ -7,17 +7,28 @@ import {
   getCurrentUser,
   getCsrfToken,
 } from "../controllers/authController.js";
+
+import {
+  loginLimiter,
+  registerLimiter,
+} from "../middleware/authRateLimiters.js";
 import validateRequest from "../middleware/validateRequest.js";
-import { registerSchema, loginSchema } from "../validations/authSchemas.js";
 import requireAuth from "../middleware/requireAuth.js";
+
+import { registerSchema, loginSchema } from "../validations/authSchemas.js";
 
 const router = express.Router();
 
 router.get("/csrf", getCsrfToken);
 
-router.post("/register", validateRequest(registerSchema), register);
+router.post(
+  "/register",
+  registerLimiter,
+  validateRequest(registerSchema),
+  register,
+);
 
-router.post("/login", validateRequest(loginSchema), login);
+router.post("/login", loginLimiter, validateRequest(loginSchema), login);
 
 router.post("/logout", logout);
 
