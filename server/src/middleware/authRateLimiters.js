@@ -16,6 +16,7 @@ export const loginLimiter = rateLimit({
   limit: 5,
   standardHeaders: true,
   legacyHeaders: false,
+  passOnStoreError: false,
 
   store: createRateLimitStore("webhook-inbox:rl:login:"),
 
@@ -30,6 +31,7 @@ export const registerLimiter = rateLimit({
   limit: 5,
   standardHeaders: true,
   legacyHeaders: false,
+  passOnStoreError: false,
 
   store: createRateLimitStore("webhook-inbox:rl:register:"),
 

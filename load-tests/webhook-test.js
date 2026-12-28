@@ -5,7 +5,7 @@ export const options = {
   scenarios: {
     webhook_load: {
       executor: "constant-arrival-rate",
-      rate: 500,
+      rate: 1000,
       timeUnit: "1s",
       duration: "60s",
       preAllocatedVUs: 50,

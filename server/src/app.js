@@ -15,6 +15,19 @@ import authRoutes from "./routes/authRoutes.js";
 
 const app = express();
 
+// Trust exactly one reverse proxy in production (Nginx).
+app.set("trust proxy", process.env.NODE_ENV === "production" ? 1 : false);
+
+// app.use((req, res, next) => {
+//   console.log("Client IP Debug:", {
+//     ip: req.ip,
+//     remoteAddress: req.socket.remoteAddress,
+//     forwardedFor: req.get("X-Forwarded-For"),
+//   });
+
+//   next();
+// });
+
 // security related HTTP headers
 app.use(helmet());
 

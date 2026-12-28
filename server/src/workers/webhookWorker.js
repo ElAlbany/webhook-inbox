@@ -12,8 +12,69 @@ const findExistingEvent = async (requestId) => {
   return WebhookEvent.findOne({ requestId });
 };
 
+const pendingTimestamps = new Map();
+
+const recordEndpointTimestamp = (endpointId, timestamp) => {
+  const currentTimestamp = pendingTimestamps.get(endpointId);
+
+  if (!currentTimestamp || timestamp > currentTimestamp) {
+    pendingTimestamps.set(endpointId, timestamp);
+  }
+};
+
+let flushPromise = null;
+
+const flushEndpointTimestamps = async () => {
+  if (flushPromise) {
+    return flushPromise;
+  }
+
+  if (pendingTimestamps.size === 0) {
+    return true;
+  }
+
+  const snapshot = new Map(pendingTimestamps);
+
+  flushPromise = (async () => {
+    try {
+      const operations = Array.from(snapshot, ([endpointId, timestamp]) => ({
+        updateOne: {
+          filter: { _id: endpointId },
+          update: {
+            $max: {
+              lastReceivedAt: timestamp,
+            },
+          },
+        },
+      }));
+
+      await WebhookEndpoint.bulkWrite(operations, {
+        ordered: false,
+      });
+
+      for (const [endpointId, timestamp] of snapshot) {
+        if (pendingTimestamps.get(endpointId) === timestamp) {
+          pendingTimestamps.delete(endpointId);
+        }
+      }
+
+      console.log(`Flushed ${snapshot.size} endpoint timestamp updates.`);
+
+      return true;
+    } catch (error) {
+      console.error("Failed to flush endpoint timestamps:", error.message);
+
+      return false;
+    } finally {
+      flushPromise = null;
+    }
+  })();
+
+  return flushPromise;
+};
+
 const processWebhook = async (job) => {
-  console.log(`Processing job: ${job.id}`);
+  // console.log(`Processing job: ${job.id}`);
 
   if (job.name !== "capture-webhook") {
     console.log(`Skipping unsupported job: ${job.name}`);
@@ -87,11 +148,10 @@ const processWebhook = async (job) => {
       throw error;
     }
   }
-  await WebhookEndpoint.findByIdAndUpdate(endpointId, {
-    lastReceivedAt: event.receivedAt,
-  });
 
-  console.log(`Webhook event saved: ${event._id}`);
+  recordEndpointTimestamp(endpointId, new Date(event.receivedAt));
+
+  // console.log(`Webhook event saved: ${event._id}`);
 
   return { eventId: event._id.toString() };
 };
@@ -104,9 +164,13 @@ const startWorker = async () => {
     concurrency: 10,
   });
 
-  webhookWorker.on("completed", (job, result) => {
-    console.log(`Job ${job.id} completed:`, result);
-  });
+  const timestampFlushInterval = setInterval(() => {
+    void flushEndpointTimestamps();
+  }, 2000);
+
+  // webhookWorker.on("completed", (job, result) => {
+  //   console.log(`Job ${job.id} completed:`, result);
+  // });
 
   webhookWorker.on("failed", (job, error) => {
     if (!job) {
@@ -135,8 +199,38 @@ const startWorker = async () => {
     console.log("Shutting down webhook worker...");
 
     try {
+      clearInterval(timestampFlushInterval);
+
       await webhookWorker.close();
       console.log("Webhook worker closed.");
+
+      let flushAttempts = 0;
+      const maxFlushAttempts = 3;
+
+      while (pendingTimestamps.size > 0 && flushAttempts < maxFlushAttempts) {
+        const flushed = await flushEndpointTimestamps();
+
+        if (flushed) {
+          flushAttempts = 0;
+          continue;
+        }
+
+        flushAttempts++;
+
+        if (flushAttempts < maxFlushAttempts) {
+          console.log(
+            `Retrying timestamp flush (${flushAttempts}/${maxFlushAttempts})...`,
+          );
+
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+      }
+
+      if (pendingTimestamps.size > 0) {
+        console.error(
+          `Warning: ${pendingTimestamps.size} endpoint timestamps could not be flushed.`,
+        );
+      }
 
       await redisConnection.quit();
       console.log("Worker Redis connection closed.");
