@@ -26,6 +26,25 @@
   --info: #78a9d1;
 }
 
+:root.light {
+  color-scheme: light;
+
+  --background: #f5f7f8;
+  --sidebar: #ffffff;
+  --surface: #ffffff;
+  --surface-elevated: #edf1f3;
+  --border: #dce3e7;
+  --foreground: #202a32;
+  --muted-foreground: #687783;
+  --accent: #347f70;
+  --accent-foreground: #ffffff;
+  --focus-ring: #347f70;
+  --success: #278451;
+  --danger: #c34f4f;
+  --warning: #a87524;
+  --info: #3979a8;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-sidebar: var(--sidebar);
