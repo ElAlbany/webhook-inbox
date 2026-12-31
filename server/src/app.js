@@ -32,7 +32,12 @@ app.set("trust proxy", process.env.NODE_ENV === "production" ? 1 : false);
 app.use(helmet());
 
 // Allow frontend requests
-app.use(cors());
+app.use(
+  cors({
+    origin: process.env.APP_ORIGIN,
+    credentials: true,
+  }),
+);
 
 app.use(sessionMiddleware);
 
