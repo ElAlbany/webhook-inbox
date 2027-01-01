@@ -33,3 +33,14 @@ export async function updateEndpointStatus(
     },
   );
 }
+
+export async function deleteEndpoint(
+  endpointId: string,
+): Promise<{ success: boolean; message: string }> {
+  return apiRequest<{ success: boolean; message: string }>(
+    `/api/endpoints/${endpointId}`,
+    {
+      method: "DELETE",
+    },
+  );
+}

@@ -25,3 +25,8 @@ export interface EventsResponse {
   data: Event[];
   pagination: EventsPagination;
 }
+
+export interface EventResponse {
+  success: boolean;
+  data: Event;
+}
