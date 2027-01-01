@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
@@ -19,6 +20,16 @@ function formatValue(value: unknown): string {
   } catch {
     return String(value);
   }
+}
+
+function decodeBase64Utf8(value: string): string {
+  const binaryString = atob(value);
+
+  const bytes = Uint8Array.from(binaryString, (character) =>
+    character.charCodeAt(0),
+  );
+
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
 
 interface DataSectionProps {
@@ -44,11 +55,100 @@ function DataSection({
       </div>
 
       {hasData ? (
-        <pre className="overflow-x-auto p-5 text-xs leading-6 text-foreground whitespace-pre-wrap break-words">
+        <pre className="overflow-x-auto p-5 text-xs leading-6 text-foreground whitespace-pre-wrap wrap-break-word">
           {formatValue(value)}
         </pre>
       ) : (
         <p className="p-5 text-sm text-muted-foreground">{emptyMessage}</p>
+      )}
+    </section>
+  );
+}
+
+interface RawBodySectionProps {
+  rawBody: string | null;
+}
+
+function RawBodySection({ rawBody }: RawBodySectionProps) {
+  const [copyStatus, setCopyStatus] = useState<"idle" | "success" | "error">(
+    "idle",
+  );
+
+  let decodedBody: string | null = null;
+  let decodeError = false;
+
+  if (rawBody !== null) {
+    try {
+      decodedBody = decodeBase64Utf8(rawBody);
+    } catch {
+      decodeError = true;
+    }
+  }
+
+  async function handleCopy() {
+    if (decodedBody === null) {
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(decodedBody);
+      setCopyStatus("success");
+    } catch {
+      setCopyStatus("error");
+    }
+  }
+
+  return (
+    <section className="border border-border bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
+        <h2 className="text-sm font-semibold">Raw request body</h2>
+
+        {decodedBody !== null && (
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="text-xs font-medium text-accent transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+          >
+            Copy raw body
+          </button>
+        )}
+      </div>
+
+      {rawBody === null ? (
+        <p className="p-5 text-sm text-muted-foreground">
+          No raw request body was captured.
+        </p>
+      ) : decodeError ? (
+        <p className="p-5 text-sm text-danger">
+          Unable to decode this request body as UTF-8. It may contain binary
+          data or invalid Base64.
+        </p>
+      ) : decodedBody === "" ? (
+        <p className="p-5 text-sm text-muted-foreground">
+          The request body was empty.
+        </p>
+      ) : (
+        <pre className="overflow-x-auto p-5 text-xs leading-6 text-foreground whitespace-pre-wrap wrap-break-word">
+          {decodedBody}
+        </pre>
+      )}
+
+      {copyStatus === "success" && (
+        <p
+          role="status"
+          className="border-t border-border px-5 py-2 text-xs text-accent"
+        >
+          Raw request body copied.
+        </p>
+      )}
+
+      {copyStatus === "error" && (
+        <p
+          role="status"
+          className="border-t border-border px-5 py-2 text-xs text-danger"
+        >
+          Unable to copy. Check your browser clipboard permissions.
+        </p>
       )}
     </section>
   );
@@ -159,7 +259,9 @@ export default function EventDetailsPage() {
 
       <DataSection title="Query parameters" value={event.query} />
 
-      <DataSection title="Request body" value={event.body} />
+      <DataSection title="Parsed request body" value={event.body} />
+
+      <RawBodySection rawBody={event.rawBody} />
     </div>
   );
 }
