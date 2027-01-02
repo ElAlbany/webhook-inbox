@@ -59,6 +59,10 @@ const webhookEventSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
     },
+    persistedAt: {
+      type: Date,
+      required: true,
+    },
   },
   {
     timestamps: false,

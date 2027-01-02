@@ -5,7 +5,7 @@ const receiveWebhookController = async (req, res) => {
   try {
     const { token } = req.params;
 
-    const rawBody = req.body;
+    const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     const contentType = req.headers["content-type"] || null;
     const parsedBody = parseWebhookBody(rawBody, contentType);
 

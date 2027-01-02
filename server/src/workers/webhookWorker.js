@@ -128,6 +128,7 @@ const processWebhook = async (job) => {
           contentType,
           sizeBytes,
           receivedAt,
+          persistedAt: new Date(),
         },
       },
       {
