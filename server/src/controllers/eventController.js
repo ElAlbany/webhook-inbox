@@ -4,6 +4,11 @@ import {
   getEventById,
 } from "../services/eventService.js";
 
+import {
+  createPaginationSession,
+  getPaginationPage,
+} from "../services/eventPaginationService.js";
+
 const getPaginationParams = (query) => {
   const page = Number(query.page ?? 1);
   const limit = Number(query.limit ?? 20);
@@ -118,8 +123,68 @@ const getEventByIdController = async (req, res) => {
   }
 };
 
+const createEventPaginationSessionController = async (req, res) => {
+  try {
+    const result = await createPaginationSession(req.userId, req.body);
+
+    return res.status(201).json({
+      success: true,
+      data: result.events,
+      pagination: result.pagination,
+    });
+  } catch (error) {
+    console.error("Create event pagination session error:", error);
+
+    return res.status(error.status || 500).json({
+      success: false,
+      message:
+        error.status === 404
+          ? error.message
+          : error.status
+            ? error.message
+            : "Failed to create event pagination session",
+    });
+  }
+};
+
+const getEventPaginationPageController = async (req, res) => {
+  try {
+    const page = Number(req.query.page ?? 1);
+
+    if (!Number.isInteger(page) || page < 1) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid page number.",
+      });
+    }
+
+    const result = await getPaginationPage(
+      req.userId,
+      req.params.sessionId,
+      page,
+    );
+
+    return res.status(200).json({
+      success: true,
+      data: result.events,
+      pagination: result.pagination,
+    });
+  } catch (error) {
+    console.error("Get event pagination page error:", error);
+
+    return res.status(error.status || 500).json({
+      success: false,
+      message: error.status
+        ? error.message
+        : "Failed to retrieve event pagination page.",
+    });
+  }
+};
+
 export {
   getUserEventsController,
   getEndpointEventsController,
   getEventByIdController,
+  createEventPaginationSessionController,
+  getEventPaginationPageController,
 };

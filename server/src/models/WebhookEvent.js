@@ -84,6 +84,13 @@ webhookEventSchema.index({
 
 webhookEventSchema.index({ requestId: 1 }, { unique: true });
 
+// Support cursor pagination for a user's events.
+webhookEventSchema.index({
+  userId: 1,
+  persistedAt: -1,
+  _id: -1,
+});
+
 const WebhookEvent = mongoose.model("WebhookEvent", webhookEventSchema);
 
 export default WebhookEvent;

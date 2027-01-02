@@ -19,7 +19,7 @@ const cursorCheckpointSchema = new mongoose.Schema(
     },
 
     cursor: {
-      receivedAt: {
+      persistedAt: {
         type: Date,
         required: true,
       },

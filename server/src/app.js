@@ -83,6 +83,7 @@ app.use(
   requireTrustedOrigin,
   requireCsrf,
   requireAuth,
+  express.json({ limit: "1mb" }),
   eventRoutes,
 );
 
